@@ -1,0 +1,62 @@
+@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap');
+
+/* This tells Tailwind to use your Montserrat font as the default */
+@theme {
+  --font-sans: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  
+  /* Adding your Brains CSE colors here for v4 */
+  --color-brains-gold: #C69C3F;
+  --color-brains-dark-green: #14522E;
+  --color-brains-light-green: #76A54C;
+  --color-brains-maroon: #8b292a;
+}
+
+body {
+  margin: 0;
+  background-color: white;
+  /* Ensure smooth transitions if device check changes */
+  transition: background-color 0.3s ease;
+}
+
+/* 📱 Desktop Blocker Overlay */
+/* When the screen is wider than 1024px (standard desktop/large tablet) */
+@media screen and (min-width: 1025px) {
+  body {
+    /* Set the background to your dark green for a professional "blocked" look */
+    background-color: var(--color-brains-dark-green) !important;
+    overflow: hidden; /* Prevent scrolling on desktop */
+  }
+
+  /* Optional: Ensure the root container doesn't show through if the JS fails slightly */
+  #root {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+}
+
+/* 🤳 Mobile Optimization */
+/* Standardizing the look for mobile browsers */
+@media screen and (max-width: 1024px) {
+  body {
+    background-color: white;
+    /* Prevents the grey "tap highlight" box on mobile Safari/Chrome */
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* 🔒 Security & Privacy */
+@media print {
+  body {
+    display: none !important;
+  }
+}
+
+.blackout-mode {
+  filter: brightness(0) !important;
+  background-color: black !important;
+  user-select: none !important;
+  pointer-events: none !important;
+}
