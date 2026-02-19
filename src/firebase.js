@@ -1,6 +1,6 @@
 // src/firebase.js
 import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import { getAuth, setPersistence, browserLocalPersistence } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
 // ────────────────────────────────────────────────
@@ -23,6 +23,12 @@ const app = initializeApp(firebaseConfig);   // ← fixed: was "firebase" (undef
 // Export services
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+
+// Explicitly set persistence to LOCAL (across app/browser closure)
+setPersistence(auth, browserLocalPersistence)
+  .catch((error) => {
+    console.error("Error setting Firebase persistence:", error);
+  });
 
 // Optional: Add console warning if env vars are missing (helps during dev)
 if (!firebaseConfig.apiKey) {

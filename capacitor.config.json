@@ -1,5 +1,11 @@
 {
   "appId": "com.brains.cse",
   "appName": "brains-cse-app",
-  "webDir": "dist"
+  "webDir": "dist",
+  "plugins": {
+    "PrivacyScreen": {
+      "enable": true,
+      "imageName": "Splash"
+    }
+  }
 }

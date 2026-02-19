@@ -17,6 +17,13 @@ body {
   background-color: white;
   /* Ensure smooth transitions if device check changes */
   transition: background-color 0.3s ease;
+  
+  /* 🔒 Block Text Selection & Long Press (Right-Click) */
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* 📱 Desktop Blocker Overlay */
