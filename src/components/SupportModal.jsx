@@ -20,8 +20,8 @@ const SupportModal = ({ isOpen, onClose }) => {
     // Construct the mailto link
     const mailtoLink = `mailto:${ADMIN_EMAIL}?subject=${encodeURIComponent(formData.subject)}&body=${encodeURIComponent(formData.message)}`;
     
-    // Open the email client
-    window.location.href = mailtoLink;
+    // Try to open the email client in a new window/tab for better PWA compatibility
+    window.open(mailtoLink, '_blank');
     
     // Show success state
     setTimeout(() => {
@@ -67,6 +67,12 @@ const SupportModal = ({ isOpen, onClose }) => {
                 We've opened your email app with a pre-filled message.<br/>
                 <span className="font-black text-[#ca9833]">Please click "Send"</span> in your email app to finish.
               </p>
+              <div className="mt-4 pt-4 border-t border-gray-100">
+                <p className="text-[10px] text-gray-400 font-black uppercase mb-1">Send to manually if needed:</p>
+                <code className="bg-gray-50 px-3 py-1.5 rounded-lg text-[#14532d] font-bold text-xs border border-gray-200">
+                  {ADMIN_EMAIL}
+                </code>
+              </div>
             </div>
 
             <button

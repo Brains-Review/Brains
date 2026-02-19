@@ -94,9 +94,13 @@ const LoginScreen = () => {
     }
   };
 
-  const handleGuestLogin = () => {
-    signInAsGuest();
-    navigate("/subjects");
+  const handleGuestLogin = async () => {
+    try {
+      await signInAsGuest();
+      navigate("/subjects");
+    } catch (err) {
+      setError("Failed to start free trial. Please try again.");
+    }
   };
 
   return (
@@ -197,23 +201,22 @@ const LoginScreen = () => {
 
           {/* Contact Admin / Signup prompt */}
           <div className="flex justify-center pt-4 text-sm text-black">
-  <span>Don't have an account?</span>
-  <button
-    type="button"
-    onClick={() => setIsSupportOpen(true)} // 3. Set to true on click
-    className="ml-2 font-bold underline hover:text-[#ca9833]"
-  >
-    Contact Admin
-  </button>
-</div>
-
-{/* 4. Place the Modal component at the very bottom of the JSX */}
-<SupportModal 
-  isOpen={isSupportOpen} 
-  onClose={() => setIsSupportOpen(false)} 
-/>
+            <span>Don't have an account?</span>
+            <button
+              type="button"
+              onClick={() => setIsSupportOpen(true)}
+              className="ml-2 font-bold underline hover:text-[#ca9833]"
+            >
+              Contact Admin
+            </button>
+          </div>
         </form>
       </div>
+
+      <SupportModal 
+        isOpen={isSupportOpen} 
+        onClose={() => setIsSupportOpen(false)} 
+      />
 
       {/* Signature Bottom Wave */}
       <BottomWave />

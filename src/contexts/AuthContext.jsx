@@ -1,7 +1,7 @@
 // src/contexts/AuthContext.jsx
 import { createContext, useContext, useEffect, useState } from 'react';
 import { auth } from '../firebase';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 // 1. Import the session manager
 import { sessionManager } from '../services/SingleDeviceSessionManager';
 
@@ -19,7 +19,18 @@ export function AuthProvider({ children }) {
       setDeviceError(null);
 
       if (currentUser) {
-        // 2. Trigger Device Validation
+        // Handle Guest Logic vs Authenticated User
+        const wasGuest = localStorage.getItem('isGuestMode') === 'true';
+
+        if (wasGuest || currentUser.isAnonymous) {
+          // Skip device validation for Guest/Anonymous users
+          setIsGuest(true);
+          setUser(currentUser);
+          setLoading(false);
+          return;
+        }
+
+        // 2. Trigger Device Validation for Registered Users
         const validation = await sessionManager.validateOrRegister();
         
         if (!validation.success) {
@@ -47,9 +58,18 @@ export function AuthProvider({ children }) {
     return () => unsubscribe();
   }, []);
 
-  const signInAsGuest = () => {
-    setIsGuest(true);
-    localStorage.setItem('isGuestMode', 'true');
+  const signInAsGuest = async () => {
+    try {
+      setLoading(true);
+      await signInAnonymously(auth);
+      setIsGuest(true);
+      localStorage.setItem('isGuestMode', 'true');
+    } catch (err) {
+      console.error('Guest login failed:', err);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
   };
 
   const logout = async () => {
