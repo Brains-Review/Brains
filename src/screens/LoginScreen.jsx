@@ -180,7 +180,7 @@ const LoginScreen = () => {
             {loading ? "Logging in..." : "LOGIN"}
           </button>
 
-          {/* Guest Mode */}
+          {/* Guest Mode - DISABLED FOR NOW */}
           <div className="pt-4 text-center flex flex-col items-center">
             <button
               type="button"
@@ -192,22 +192,26 @@ const LoginScreen = () => {
 
             <button
               type="button"
-              onClick={handleGuestLogin}
-              className="px-8 bg-[#14532d] text-white font-black py-2.5 rounded-full shadow-lg hover:bg-green-900 active:scale-95 transition text-[13px] tracking-[0.15em] uppercase"
+              /* Original Active Logic: onClick={handleGuestLogin} */
+              /* Original Active Style: className="px-8 bg-[#14532d] text-white font-black py-2.5 rounded-full shadow-lg hover:bg-green-900 active:scale-95 transition text-[13px] tracking-[0.15em] uppercase" */
+              disabled={true}
+              className="px-8 bg-gray-600 text-gray-300 font-black py-2.5 rounded-full shadow-lg cursor-not-allowed text-[11px] tracking-[0.1em] uppercase opacity-80"
             >
-              Start Free Trial
+              Start Free Trial (Under Development)
             </button>
           </div>
 
-          {/* Contact Admin / Signup prompt */}
+          {/* Contact Admin - DISABLED FOR NOW */}
           <div className="flex justify-center pt-4 text-sm text-black">
             <span>Don't have an account?</span>
             <button
               type="button"
-              onClick={() => setIsSupportOpen(true)}
-              className="ml-2 font-bold underline hover:text-[#ca9833]"
+              /* Original Active Logic: onClick={() => setIsSupportOpen(true)} */
+              /* Original Active Style: className="ml-2 font-bold underline hover:text-[#ca9833]" */
+              disabled={true}
+              className="ml-2 font-bold underline opacity-50 cursor-not-allowed italic"
             >
-              Contact Admin
+              Contact Admin (Under Development)
             </button>
           </div>
         </form>
