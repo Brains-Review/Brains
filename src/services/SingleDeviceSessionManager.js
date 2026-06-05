@@ -1,14 +1,11 @@
 import { auth, db } from '../firebase';
-import { 
-  doc, 
-  getDoc, 
-  setDoc, 
-  updateDoc, 
-  runTransaction, 
-  serverTimestamp, 
-  deleteField 
+import {
+  updateDoc,
+  deleteField,
+  runTransaction,
+  serverTimestamp,
 } from 'firebase/firestore';
-import { signOut } from 'firebase/auth';
+import { appUserSecuritySessionDoc } from './firestorePaths';
 
 /**
  * Utility to get or create a persistent device ID in the browser.
@@ -37,6 +34,10 @@ class SingleDeviceSessionManager {
   /**
    * Validates or registers the current device for the user.
    * Should be called immediately after a successful sign-in.
+   *
+   * User should remain authenticated across app restarts.
+   * Logout should only happen for explicit logout,
+   * device mismatch, account lock, or invalid auth state.
    */
   async validateOrRegister() {
     const user = auth.currentUser;
@@ -45,17 +46,21 @@ class SingleDeviceSessionManager {
     try {
       const deviceId = getBrowserDeviceId();
       const deviceName = getDeviceName();
-      
-      const sessionRef = doc(db, 'users', user.uid, 'security', 'session');
+      const sessionRef = appUserSecuritySessionDoc(user.uid);
 
       const result = await runTransaction(db, async (transaction) => {
         const snapshot = await transaction.get(sessionRef);
         const data = snapshot.exists() ? snapshot.data() : null;
+
         const registeredId = data?.deviceId;
 
         // 1. Check Admin Lock
         if (data?.isLocked === true) {
-          throw new Error("This account has been locked by an administrator.");
+          return {
+            success: false,
+            shouldSignOut: true,
+            message: "This account has been locked by an administrator.",
+          };
         }
 
         // 2. New Binding (First time or Reset)
@@ -67,28 +72,31 @@ class SingleDeviceSessionManager {
             platform: 'web',
             isLocked: false,
           }, { merge: true });
-        } 
+          return { success: true };
+        }
         // 3. Match (Allowed)
         else if (registeredId === deviceId) {
           transaction.update(sessionRef, {
             lastLoginAt: serverTimestamp()
           });
-        } 
+          return { success: true };
+        }
         // 4. Mismatch (Blocked)
         else {
-          throw new Error("This account is already signed in on another device.");
+          return {
+            success: false,
+            shouldSignOut: true,
+            message: "This account is already signed in on another device.",
+          };
         }
-        return true;
       });
 
-      return { success: true };
-
+      return result;
     } catch (error) {
       console.error("Session validation error:", error);
-      // 🔴 CRITICAL: Force sign out on failure to clear local state
-      await signOut(auth);
       return { 
         success: false, 
+        shouldSignOut: false,
         message: error.message || "Device validation failed" 
       };
     }
@@ -101,7 +109,7 @@ class SingleDeviceSessionManager {
     const user = auth.currentUser;
     if (!user) return;
 
-    const sessionRef = doc(db, 'users', user.uid, 'security', 'session');
+    const sessionRef = appUserSecuritySessionDoc(user.uid);
 
     try {
       await updateDoc(sessionRef, {

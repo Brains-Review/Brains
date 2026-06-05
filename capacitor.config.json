@@ -1,6 +1,6 @@
 {
-  "appId": "com.brains.cse",
-  "appName": "brains-cse-app",
+  "appId": "com.brains.student.app2",
+  "appName": "BRAINS App 2",
   "webDir": "dist",
   "plugins": {
     "PrivacyScreen": {

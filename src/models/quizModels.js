@@ -22,8 +22,15 @@ export const createQuestion = (docData = {}, id = "") => ({
   // @PropertyName("text")
   questionText: docData.text ?? "",
 
+  // @PropertyName("textHtml")
+  questionTextHtml:
+    typeof docData.textHtml === "string" ? docData.textHtml : "",
+
   // @PropertyName("options")
   choices: Array.isArray(docData.options) ? docData.options : [],
+
+  // @PropertyName("optionsHtml")
+  choicesHtml: Array.isArray(docData.optionsHtml) ? docData.optionsHtml : [],
 
   // @PropertyName("answer")
   correctAnswerIndex:
@@ -37,6 +44,10 @@ export const createQuestion = (docData = {}, id = "") => ({
       : typeof docData.Explanation === "string"
       ? docData.Explanation
       : null,
+
+  // @PropertyName("explanationHtml")
+  explanationHtml:
+    typeof docData.explanationHtml === "string" ? docData.explanationHtml : "",
 });
 
 
@@ -88,9 +99,12 @@ export const isQuestionValid = (question) => {
  */
 export const questionToMap = (question) => ({
   text: question.questionText,
+  textHtml: question.questionTextHtml ?? "",
   options: question.choices,
+  optionsHtml: question.choicesHtml ?? [],
   answer: question.correctAnswerIndex,
   explanation: question.explanation ?? null,
+  explanationHtml: question.explanationHtml ?? "",
 });
 
 
@@ -122,6 +136,7 @@ export const createActiveQuestion = (
     // Used by UI
     shouldShowExplanation: hasAnswered && showExplanation,
     feedbackExplanation: question.explanation,
+    feedbackExplanationHtml: question.explanationHtml ?? "",
 
     resultStatus: !hasAnswered
       ? "UNANSWERED"

@@ -1,0 +1,15 @@
+{
+  "projects": {
+    "default": "brains-48d98"
+  },
+  "targets": {
+    "brains-48d98": {
+      "hosting": {
+        "student": [
+          "brains-48d98"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}

@@ -11,9 +11,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],
       manifest: {
-        name: 'Brains CSE Reviewer',
-        short_name: 'BrainsCSE',
-        description: 'Comprehensive Reviewer for Civil Service Exam',
+        name: 'Brains CSE Training App',
+        short_name: 'Brains CSE Training App',
+        description: 'Brains CSE Training App for Civil Service Exam preparation',
         theme_color: '#14522E', // Match your branding
         background_color: '#ffffff',
         display: 'standalone', // Hides browser address bar on mobile

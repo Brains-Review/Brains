@@ -5,23 +5,72 @@ import {
   getRandomQuestionsForDifficulty,
   submitQuizResults
 } from '../services/quizService';
+import { syncUserProfile } from '../services/userService';
+import { getAuth } from 'firebase/auth';
 import { createActiveQuestion } from '../models/quizModels';
+import { getDoc } from 'firebase/firestore';
+import { clearGuestTrialMarker } from '../services/guestTrialService';
+import { appSubjectDoc, appTopicDoc } from '../services/firestorePaths';
+
+const normalizeText = (value = '') => {
+  const raw = String(value || '');
+
+  try {
+    return decodeURIComponent(raw)
+      .toLowerCase()
+      .replace(/[_-]+/g, ' ')
+      .trim();
+  } catch {
+    return raw.toLowerCase().replace(/[_-]+/g, ' ').trim();
+  }
+};
+
+const hasMeaningfulTitle = (value) => {
+  const text = String(value || '').trim();
+  return Boolean(text) && !/^loading(\.\.\.)?$/i.test(text);
+};
 
 export const useQuiz = (
   subjectId,
   topicId,
   difficulty,
   quizSize = 10,
-  isGuest = false
+  isGuest = false,
+  options = {}
 ) => {
+  const {
+    questionDurationSeconds: routeQuestionDurationSecondsRaw,
+    topicTitle: routeTopicTitleRaw,
+    subjectTitle: routeSubjectTitleRaw,
+    difficultyTitle: routeDifficultyTitleRaw
+  } = options || {};
+  const normalizedQuestionDurationSeconds = Number(
+    routeQuestionDurationSecondsRaw
+  );
+  const hasQuestionDurationSeconds =
+    Number.isFinite(normalizedQuestionDurationSeconds) &&
+    normalizedQuestionDurationSeconds > 0;
+  const routeTopicTitle = hasMeaningfulTitle(routeTopicTitleRaw)
+    ? routeTopicTitleRaw
+    : null;
+  const routeSubjectTitle = hasMeaningfulTitle(routeSubjectTitleRaw)
+    ? routeSubjectTitleRaw
+    : null;
+  const routeDifficultyTitle = hasMeaningfulTitle(routeDifficultyTitleRaw)
+    ? routeDifficultyTitleRaw
+    : null;
 
   /* ================= SMART QUESTION TIMER ================= */
 
-  const questionDuration =
-    /numerical|math/i.test(subjectId) ||
-    /numerical|math/i.test(topicId)
-      ? 60
-      : 30;
+  const DEFAULT_QUESTION_DURATION = 60;
+  const initialQuestionDuration = hasQuestionDurationSeconds
+    ? normalizedQuestionDurationSeconds
+    : DEFAULT_QUESTION_DURATION;
+
+  const normalizedSubjectId = normalizeText(subjectId);
+  const normalizedTopicId = normalizeText(topicId);
+
+  const questionDurationRef = useRef(initialQuestionDuration);
 
   /* ================= STATE ================= */
 
@@ -33,8 +82,8 @@ export const useQuiz = (
     totalQuestions: quizSize,
     correctCount: 0,
     totalTimeSeconds: 0,
-    remainingSeconds: questionDuration,
-    totalQuestionSeconds: questionDuration,
+    remainingSeconds: initialQuestionDuration,
+    totalQuestionSeconds: initialQuestionDuration,
     isQuizCompleted: false,
     error: null
   });
@@ -45,10 +94,18 @@ export const useQuiz = (
   const globalTimerRef = useRef(null);
   const questionTimerRef = useRef(null);
   const quizStartTimeRef = useRef(0);
+  const isQuizAbortedRef = useRef(false);
 
   /* ================= GLOBAL TIMER ================= */
 
-  const startGlobalTimer = () => {
+  const stopGlobalTimer = useCallback(() => {
+    if (globalTimerRef.current) {
+      clearInterval(globalTimerRef.current);
+      globalTimerRef.current = null;
+    }
+  }, []);
+
+  const startGlobalTimer = useCallback(() => {
     stopGlobalTimer();
     quizStartTimeRef.current = Date.now();
 
@@ -61,25 +118,46 @@ export const useQuiz = (
         totalTimeSeconds: elapsed
       }));
     }, 1000);
-  };
-
-  const stopGlobalTimer = () => {
-    if (globalTimerRef.current) {
-      clearInterval(globalTimerRef.current);
-      globalTimerRef.current = null;
-    }
-  };
+  }, [stopGlobalTimer]);
 
   /* ================= QUESTION TIMER ================= */
 
-  const stopQuestionTimer = () => {
+  const stopQuestionTimer = useCallback(() => {
     if (questionTimerRef.current) {
       clearInterval(questionTimerRef.current);
       questionTimerRef.current = null;
     }
-  };
+  }, []);
+
+  const submitAnswer = useCallback((selectedIndex) => {
+    if (isQuizAbortedRef.current) return;
+
+    setUiState(prev => {
+      const current = prev.currentQuestion;
+      if (!current || current.hasAnswered) return prev;
+
+      stopQuestionTimer();
+
+      const isCorrect =
+        selectedIndex === current.question.correctAnswerIndex;
+
+      return {
+        ...prev,
+        correctCount: isCorrect
+          ? prev.correctCount + 1
+          : prev.correctCount,
+        currentQuestion: createActiveQuestion(
+          current.question,
+          selectedIndex,
+          true
+        )
+      };
+    });
+  }, [stopQuestionTimer]);
 
   const startQuestionTimer = useCallback((duration) => {
+    if (isQuizAbortedRef.current) return;
+
     stopQuestionTimer();
 
     setUiState(prev => ({
@@ -102,7 +180,86 @@ export const useQuiz = (
         };
       });
     }, 1000);
-  }, []);
+  }, [stopQuestionTimer, submitAnswer]);
+
+  const resolveQuestionDuration = useCallback(async () => {
+    if (hasQuestionDurationSeconds) {
+      return normalizedQuestionDurationSeconds;
+    }
+
+    // Avoid title reads during quiz load when route metadata is available.
+    let normalizedSubjectTitle = normalizeText(routeSubjectTitle || subjectId);
+    let normalizedTopicTitle = normalizeText(routeTopicTitle || topicId);
+
+    const needsSubjectTitleLookup =
+      !routeSubjectTitle &&
+      !/reading comprehension/.test(normalizedSubjectId) &&
+      !/quantitative reasoning/.test(normalizedSubjectId);
+
+    const needsTopicTitleLookup =
+      !routeTopicTitle &&
+      !/number operations?/.test(normalizedTopicId) &&
+      !/data interpretation/.test(normalizedTopicId) &&
+      !/word problems?/.test(normalizedTopicId);
+
+    if (needsSubjectTitleLookup || needsTopicTitleLookup) {
+      try {
+        const subjectSnapPromise = needsSubjectTitleLookup
+          ? getDoc(appSubjectDoc(subjectId))
+          : Promise.resolve(null);
+        const topicSnapPromise = needsTopicTitleLookup
+          ? getDoc(appTopicDoc(subjectId, topicId))
+          : Promise.resolve(null);
+
+        const [subjectSnap, topicSnap] = await Promise.all([
+          subjectSnapPromise,
+          topicSnapPromise
+        ]);
+
+        if (subjectSnap?.exists?.()) {
+          const subjectTitle = subjectSnap.data()?.title || '';
+          normalizedSubjectTitle = normalizeText(subjectTitle || subjectId);
+        }
+
+        if (topicSnap?.exists?.()) {
+          const topicTitle = topicSnap.data()?.title || '';
+          normalizedTopicTitle = normalizeText(topicTitle || topicId);
+        }
+      } catch {
+        // Fallback to ID-based matching below if title lookup fails.
+      }
+    }
+
+    const isReadingComprehension =
+      /reading comprehension/.test(normalizedSubjectId) ||
+      /reading comprehension/.test(normalizedSubjectTitle);
+
+    if (isReadingComprehension) return 120;
+
+    const isQuantBySubjectId = /quantitative reasoning/.test(normalizedSubjectId);
+    const isQuantTopicByName =
+      /number operations?/.test(normalizedTopicTitle) ||
+      /data interpretation/.test(normalizedTopicTitle) ||
+      /word problems?/.test(normalizedTopicTitle);
+
+    const isQuantitativeReasoning = isQuantBySubjectId || isQuantTopicByName;
+    if (!isQuantitativeReasoning) return DEFAULT_QUESTION_DURATION;
+
+    if (/number operations?/.test(normalizedTopicTitle)) return 60;
+    if (/data interpretation/.test(normalizedTopicTitle)) return 120;
+    if (/word problems?/.test(normalizedTopicTitle)) return 120;
+
+    return DEFAULT_QUESTION_DURATION;
+  }, [
+    hasQuestionDurationSeconds,
+    normalizedQuestionDurationSeconds,
+    routeSubjectTitle,
+    routeTopicTitle,
+    normalizedSubjectId,
+    normalizedTopicId,
+    subjectId,
+    topicId
+  ]);
 
   /* ================= LOAD QUIZ ================= */
 
@@ -115,6 +272,9 @@ export const useQuiz = (
       }));
 
       try {
+        const resolvedDuration = await resolveQuestionDuration();
+        questionDurationRef.current = resolvedDuration;
+
         const questions = await getRandomQuestionsForDifficulty(
           subjectId,
           topicId,
@@ -141,7 +301,7 @@ export const useQuiz = (
           currentQuestionNumber: 1
         }));
 
-        startQuestionTimer(questionDuration);
+        startQuestionTimer(resolvedDuration);
 
       } catch (err) {
         setUiState(prev => ({
@@ -159,37 +319,23 @@ export const useQuiz = (
       stopQuestionTimer();
     };
 
-  }, [subjectId, topicId, difficulty, quizSize]);
-
-  /* ================= SUBMIT ANSWER ================= */
-
-  const submitAnswer = (selectedIndex) => {
-    setUiState(prev => {
-      const current = prev.currentQuestion;
-      if (!current || current.hasAnswered) return prev;
-
-      stopQuestionTimer();
-
-      const isCorrect =
-        selectedIndex === current.question.correctAnswerIndex;
-
-      return {
-        ...prev,
-        correctCount: isCorrect
-          ? prev.correctCount + 1
-          : prev.correctCount,
-        currentQuestion: createActiveQuestion(
-          current.question,
-          selectedIndex,
-          true
-        )
-      };
-    });
-  };
+  }, [
+    subjectId,
+    topicId,
+    difficulty,
+    quizSize,
+    resolveQuestionDuration,
+    startGlobalTimer,
+    startQuestionTimer,
+    stopGlobalTimer,
+    stopQuestionTimer
+  ]);
 
   /* ================= NEXT QUESTION ================= */
 
   const goToNextQuestion = () => {
+    if (isQuizAbortedRef.current) return;
+
     setUiState(prev => {
       if (!prev.currentQuestion?.hasAnswered) return prev;
       return prev;
@@ -213,13 +359,13 @@ export const useQuiz = (
       currentQuestionNumber: nextIndex + 1
     }));
 
-    startQuestionTimer(questionDuration);
+    startQuestionTimer(questionDurationRef.current);
   };
 
   /* ================= FINISH QUIZ ================= */
 
   const onQuizFinished = async () => {
-    if (uiState.isQuizCompleted) return;
+    if (uiState.isQuizCompleted || isQuizAbortedRef.current) return;
 
     stopGlobalTimer();
     stopQuestionTimer();
@@ -240,6 +386,9 @@ export const useQuiz = (
       subjectId,
       topicId,
       difficultyId: difficulty,
+      subjectTitle: routeSubjectTitle,
+      topicTitle: routeTopicTitle,
+      difficultyLevel: routeDifficultyTitle || difficulty,
       score: uiState.correctCount,
       totalQuestions: quizPool.length,
       scorePercent: percentage,
@@ -249,6 +398,20 @@ export const useQuiz = (
     try {
       await submitQuizResults(performance, isGuest, topicId);
 
+      if (isQuizAbortedRef.current) {
+        return;
+      }
+
+      // Sync user activity after quiz finish (updates lastActivity and updatedAt)
+      const auth = getAuth();
+      if (auth.currentUser) {
+        await syncUserProfile(auth.currentUser);
+      }
+
+      if (isQuizAbortedRef.current) {
+        return;
+      }
+
       setUiState(prev => ({
         ...prev,
         isQuizCompleted: true,
@@ -257,18 +420,27 @@ export const useQuiz = (
       }));
 
     } catch (err) {
+      if (isQuizAbortedRef.current) {
+        return;
+      }
+
       setUiState(prev => ({
         ...prev,
         error: `Saved locally, but failed to sync: ${err.message}`,
         isSavingResults: false,
         isQuizCompleted: true
       }));
+    } finally {
+      if (isGuest) {
+        clearGuestTrialMarker(subjectId, topicId);
+      }
     }
   };
 
   /* ================= RESET ================= */
 
   const resetQuiz = () => {
+    isQuizAbortedRef.current = false;
     stopGlobalTimer();
     stopQuestionTimer();
 
@@ -280,18 +452,33 @@ export const useQuiz = (
       totalQuestions: quizSize,
       correctCount: 0,
       totalTimeSeconds: 0,
-      remainingSeconds: questionDuration,
-      totalQuestionSeconds: questionDuration,
+      remainingSeconds: questionDurationRef.current,
+      totalQuestionSeconds: questionDurationRef.current,
       isQuizCompleted: false,
       error: null
     });
   };
+
+  const abortQuiz = useCallback(() => {
+    if (isQuizAbortedRef.current) return;
+
+    isQuizAbortedRef.current = true;
+    stopGlobalTimer();
+    stopQuestionTimer();
+
+    setUiState(prev => ({
+      ...prev,
+      isSavingResults: false,
+      currentQuestion: null,
+    }));
+  }, [stopGlobalTimer, stopQuestionTimer]);
 
   return {
     uiState,
     selectAnswer: submitAnswer,
     handleNextQuestion: goToNextQuestion,
     finishQuiz: onQuizFinished,
+    abortQuiz,
     resetQuiz
   };
 };

@@ -41,14 +41,14 @@ const SupportModal = ({ isOpen, onClose }) => {
         
         {/* Header */}
         <div className="bg-[#ca9833] p-6 flex justify-between items-center">
-          <div className="flex items-center gap-3 text-[#14532d]">
+          <div className="flex items-center gap-3 text-[#072b06]">
             {showSuccess ? <CheckCircle2 size={24} strokeWidth={3} /> : <MessageSquare size={24} strokeWidth={3} />}
             <h2 className="font-black uppercase tracking-widest text-sm">
               {showSuccess ? "Email App Opened" : "Contact Support"}
             </h2>
           </div>
           <button onClick={handleClose} className="p-2 hover:bg-black/5 rounded-full transition-colors">
-            <X size={20} className="text-[#14532d]" strokeWidth={3} />
+            <X size={20} className="text-[#072b06]" strokeWidth={3} />
           </button>
         </div>
 
@@ -62,14 +62,14 @@ const SupportModal = ({ isOpen, onClose }) => {
             </div>
             
             <div className="space-y-2">
-              <h3 className="text-xl font-black text-[#14532d] uppercase">Draft Created!</h3>
-              <p className="text-gray-600 font-medium leading-relaxed">
+              <h3 className="text-xl font-black text-[#072b06] uppercase">Draft Created!</h3>
+              <p className="text-[#072b06]/70 font-medium leading-relaxed">
                 We've opened your email app with a pre-filled message.<br/>
                 <span className="font-black text-[#ca9833]">Please click "Send"</span> in your email app to finish.
               </p>
-              <div className="mt-4 pt-4 border-t border-gray-100">
-                <p className="text-[10px] text-gray-400 font-black uppercase mb-1">Send to manually if needed:</p>
-                <code className="bg-gray-50 px-3 py-1.5 rounded-lg text-[#14532d] font-bold text-xs border border-gray-200">
+              <div className="mt-4 pt-4 border-t border-gray-300">
+                <p className="text-[10px] text-[#072b06]/55 font-black uppercase mb-1">Send to manually if needed:</p>
+                <code className="bg-[#FAF9F6] px-3 py-1.5 rounded-lg text-[#072b06] font-bold text-xs border border-gray-300">
                   {ADMIN_EMAIL}
                 </code>
               </div>
@@ -77,7 +77,7 @@ const SupportModal = ({ isOpen, onClose }) => {
 
             <button
               onClick={handleClose}
-              className="w-full bg-[#14532d] text-white font-black py-4 rounded-full hover:bg-green-900 active:scale-95 transition-all"
+              className="w-full bg-[#072b06] text-white font-black py-4 rounded-full hover:bg-[#203b05] active:scale-95 transition-all"
             >
               GOT IT
             </button>
@@ -85,11 +85,11 @@ const SupportModal = ({ isOpen, onClose }) => {
         ) : (
           <form onSubmit={handleSubmit} className="p-8 space-y-6">
             <div>
-              <label className="block text-[10px] font-black uppercase tracking-tighter text-gray-400 mb-2 ml-1">
+              <label className="block text-[10px] font-black uppercase tracking-tighter text-[#072b06]/55 mb-2 ml-1">
                 What do you need help with?
               </label>
               <select 
-                className="w-full p-4 bg-gray-50 border border-gray-200 rounded-2xl outline-none focus:border-[#ca9833] text-sm font-bold"
+                className="w-full p-4 bg-[#FAF9F6] border border-gray-300 rounded-2xl outline-none focus:border-[#ca9833] text-sm font-bold"
                 value={formData.subject}
                 onChange={(e) => setFormData({...formData, subject: e.target.value})}
               >
@@ -101,14 +101,14 @@ const SupportModal = ({ isOpen, onClose }) => {
             </div>
 
             <div>
-              <label className="block text-[10px] font-black uppercase tracking-tighter text-gray-400 mb-2 ml-1">
+              <label className="block text-[10px] font-black uppercase tracking-tighter text-[#072b06]/55 mb-2 ml-1">
                 Your Message
               </label>
               <textarea 
                 required
                 rows="4"
                 placeholder="Tell us more..."
-                className="w-full p-4 bg-gray-50 border border-gray-200 rounded-2xl outline-none focus:border-[#ca9833] text-sm font-medium resize-none"
+                className="w-full p-4 bg-[#FAF9F6] border border-gray-300 rounded-2xl outline-none focus:border-[#ca9833] text-sm font-medium resize-none"
                 value={formData.message}
                 onChange={(e) => setFormData({...formData, message: e.target.value})}
               />
@@ -117,7 +117,7 @@ const SupportModal = ({ isOpen, onClose }) => {
             <button
               type="submit"
               disabled={isSending}
-              className="w-full bg-[#14532d] text-white font-black py-4 rounded-full flex items-center justify-center gap-3 hover:bg-green-900 active:scale-95 transition-all disabled:opacity-50"
+              className="w-full bg-[#072b06] text-white font-black py-4 rounded-full flex items-center justify-center gap-3 hover:bg-[#203b05] active:scale-95 transition-all disabled:opacity-50"
             >
               {isSending ? "Opening Mail..." : "OPEN EMAIL CLIENT"}
               <Send size={18} />

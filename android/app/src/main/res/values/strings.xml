@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">BRAINS App 2</string>
+    <string name="title_activity_main">BRAINS App 2</string>
+    <string name="package_name">com.brains.student.app2</string>
+    <string name="custom_url_scheme">com.brains.student.app2</string>
+</resources>
